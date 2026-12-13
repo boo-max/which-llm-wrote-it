@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>어느 AI가 썼을까</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #fafafa;
+    --line: #ececec;
+    --ink: #191919;
+    --ink-2: #5c5c5c;
+    --ink-3: #9a9a9a;
+    /* 모델 색: 점, 막대에만 씀. 형광펜은 같은 색을 옅게 */
+    --claude: #f47230;  --claude-hl: rgba(244, 114, 48, .26);
+    --gpt: #00b894;     --gpt-hl: rgba(0, 184, 148, .24);
+    --gemini: #6a4ce2;  --gemini-hl: rgba(106, 76, 226, .20);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 15px; line-height: 1.6; letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 72px 20px 96px; }
+
+  /* 머리말 */
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--ink-3); margin: 0 0 12px; }
+  h1 { font-size: 40px; line-height: 1.2; letter-spacing: -0.035em; font-weight: 700; margin: 0 0 14px; }
+  .lede { font-size: 17px; color: var(--ink-2); margin: 0 0 40px; }
+
+  /* 입력 */
+  .composer { border: 1px solid var(--line); border-radius: 16px; background: var(--bg); transition: border-color .15s, box-shadow .15s; }
+  .composer:focus-within { border-color: #cfcfcf; box-shadow: 0 0 0 4px #f3f3f3; }
+  textarea {
+    display: block; width: 100%; min-height: 220px; resize: vertical; border: 0; outline: 0; background: transparent;
+    padding: 20px 22px 8px; font: inherit; font-size: 16px; line-height: 1.75; color: var(--ink);
+  }
+  textarea::placeholder { color: var(--ink-3); }
+  .composer-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 12px 22px; }
+  .hint { font-size: 13px; color: var(--ink-3); }
+  kbd { font-family: inherit; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--ink-2); }
+  button {
+    font: inherit; font-size: 15px; font-weight: 600; color: #fff; background: var(--ink);
+    border: 0; border-radius: 999px; padding: 10px 22px; cursor: pointer; transition: opacity .15s;
+  }
+  button:hover { opacity: .85; }
+  button:disabled { opacity: .4; cursor: default; }
+  .error { color: #c0392b; font-size: 14px; margin: 12px 4px 0; }
+
+  /* 결과 */
+  #result { margin-top: 64px; }
+  #result[hidden] { display: none; }
+  .section { margin-top: 56px; }
+  .section:first-child { margin-top: 0; }
+  .label { font-size: 13px; font-weight: 600; color: var(--ink-3); margin: 0 0 10px; }
+  h2 { font-size: 28px; letter-spacing: -0.03em; margin: 0; font-weight: 700; }
+  h2 .pct { color: var(--ink-3); font-weight: 600; margin-left: 6px; }
+  h3 { font-size: 17px; letter-spacing: -0.02em; margin: 0; font-weight: 700; }
+  .desc { font-size: 14px; color: var(--ink-2); margin: 6px 0 0; }
+
+  .probs { margin-top: 24px; display: grid; gap: 14px; }
+  .prob { display: grid; grid-template-columns: 76px 1fr 48px; align-items: center; gap: 14px; font-size: 15px; }
+  .prob .name { font-weight: 600; }
+  .prob .value { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .track { height: 8px; border-radius: 4px; background: #f1f1f1; overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 4px; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+
+  .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  .reader {
+    margin-top: 18px; padding: 28px 30px; border-radius: 16px; background: var(--surface);
+    font-size: 16px; line-height: 2; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
+  }
+  mark { color: inherit; padding: 0 1px; border-radius: 2px; }
+  mark.Claude { background: linear-gradient(transparent 52%, var(--claude-hl) 52%); }
+  mark.GPT    { background: linear-gradient(transparent 52%, var(--gpt-hl) 52%); }
+  mark.Gemini { background: linear-gradient(transparent 52%, var(--gemini-hl) 52%); }
+
+  .breakdown { margin-top: 20px; display: grid; gap: 22px; }
+  .group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; }
+  .group-label { font-weight: 600; }
+  .group-lead { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .stack { display: flex; gap: 2px; height: 10px; margin-top: 10px; border-radius: 5px; overflow: hidden; }
+  .seg { min-width: 2px; }
+  .group-note { margin: 8px 0 0; font-size: 13px; color: var(--ink-3); }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 11px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  thead th { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+  td:nth-child(2) { font-weight: 700; }
+  td:nth-child(n+3) { color: var(--ink-2); }
+
+  .notice { margin-top: 18px; font-size: 14px; color: var(--ink-2); background: #fff8e6; border-radius: 12px; padding: 12px 16px; }
+  .notice[hidden] { display: none; }
+
+  footer { margin-top: 80px; padding-top: 28px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+  footer ul { margin: 10px 0 0; padding-left: 18px; }
+  footer li { margin: 6px 0; }
+
+  @media (max-width: 600px) {
+    main { padding: 48px 16px 72px; }
+    h1 { font-size: 30px; }
+    .reader { padding: 20px; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">한국어 LLM 말투 분석</p>
+  <h1>이 글은 어느 AI가 썼을까?</h1>
+  <p class="lede">한국어 글을 붙여 넣으면 Claude, GPT, Gemini 가운데 누가 썼을 가능성이 높은지 알려 드려요.</p>
+
+  <div class="composer">
+    <textarea id="text" placeholder="분석할 한국어 글을 붙여 넣으세요"></textarea>
+    <div class="composer-bar">
+      <span class="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 로도 분석할 수 있어요</span>
+      <button id="go">분석하기</button>
+    </div>
+  </div>
+  <p class="error" id="error" hidden></p>
+
+  <div id="result" hidden>
+    <section class="section">
+      <p class="label">가장 가능성이 높은 모델</p>
+      <h2><span id="top-name"></span><span class="pct" id="top-pct"></span></h2>
+      <div class="probs" id="probs"></div>
+      <p class="notice" id="weak" hidden>글이 짧거나 단서가 약해서 판단하기 어려워요. 확률을 그대로 믿기는 어려워요.</p>
+    </section>
+
+    <section class="section" id="koe" hidden>
+      <div class="section-head">
+        <div>
+          <h3>두 번째 판단: 문장을 읽는 모델</h3>
+          <p class="desc">글 전체를 문맥째 읽는 KoELECTRA 모델의 판단이에요. 위 결과와 방식이 달라서 결과가 다를 수 있어요.</p>
+        </div>
+      </div>
+      <div class="probs" id="koe-probs"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h3>판단 근거 나눠 보기</h3>
+          <p class="desc">단서를 세 가지로 나눠, 각각 어느 모델을 가리키는지 보여 줘요. 세 가지를 합친 결과가 위의 확률이에요.</p>
+        </div>
+        <div class="legend legend-top"></div>
+      </div>
+      <div class="breakdown" id="breakdown"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h3>글에서 찾은 기호 단서</h3>
+          <p class="desc">문장부호, 서식 기호, 이모지 가운데 영향이 뚜렷한 것에 형광펜을 칠했어요.</p>
+        </div>
+        <div class="legend"></div>
+      </div>
+      <div class="reader" id="reader"></div>
+      <p class="desc" id="no-marks" hidden>칠할 만큼 뚜렷한 기호 단서가 없어요. 이런 글은 조사와 어미, 길이로만 판단해서 맞히기 더 어려워요.</p>
+    </section>
+
+    <section class="section">
+      <h3>말투 비교</h3>
+      <p class="desc">모델 칸은 학습에 쓴 답변 3,000개 기준이에요. 길이는 중앙값, 나머지는 해당 답변의 비율이에요.</p>
+      <table>
+        <thead><tr><th>지표</th><th>이 글</th><th>Claude</th><th>GPT</th><th>Gemini</th></tr></thead>
+        <tbody id="metrics"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <footer>
+    <strong>읽을 때 참고할 점</strong>
+    <ul>
+      <li>LMArena의 한국어 대화에서 모델별 답변 1,000개씩을 학습했어요. 처음 보는 답변을 맞힌 비율은 약 85%예요.</li>
+      <li>명사나 동사처럼 글의 주제를 드러내는 단어는 빼고, 어미, 조사, 기호, 이모지 같은 말투 단서만 보고 판단해요.</li>
+      <li>확률은 세 모델 가운데 하나가 썼다고 가정하고 계산해요. 사람이 쓴 글을 넣어도 셋 중 하나로 나오기 때문에, AI가 쓴 글인지 사람이 쓴 글인지는 가려내지 못해요.</li>
+      <li>두 번째 판단(KoELECTRA)은 내용 단어까지 모두 읽어요. 처음 보는 답변을 맞힌 비율은 약 90%지만, 서식 없는 답변에서는 78%로 첫 번째 판단과 비슷해요. 글의 앞쪽 약 1,000자까지만 읽어요.</li>
+      <li>조사와 어미는 하나하나보다 여러 표현의 쓰임새를 합친 패턴이 단서예요. 그래서 형광펜 대신 합친 결과만 보여 줘요.</li>
+      <li>글 속 링크 주소는 지우고 분석해요. 주소에 회사 이름(openai 등)이 들어 있으면 말투와 상관없이 그것만 보고 맞힐 수 있어서예요.</li>
+      <li>대화 화면에서 드래그해 복사하면 굵은 글씨(**)나 제목(#) 같은 서식 기호가 빠져요. 답변 아래 복사 버튼으로 복사해야 정확해요.</li>
+      <li>일상 대화 답변으로 학습했어요. 논문이나 기사처럼 성격이 다른 글에서는 덜 정확할 수 있어요.</li>
+    </ul>
+  </footer>
+</main>
+
+<script>
+const MODELS = ["Claude", "GPT", "Gemini"];
+const COLOR = { Claude: "var(--claude)", GPT: "var(--gpt)", Gemini: "var(--gemini)" };
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, children = []) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const dot = (m) => el("span", { className: "dot", style: `background:${COLOR[m]}` });
+
+document.querySelectorAll(".legend").forEach((lg) => lg.append(...MODELS.map((m) => el("span", {}, [dot(m), m]))));
+const pct = (p) => `${Math.round(p * 100)}%`;
+
+async function run() {
+  const text = $("text").value;
+  $("error").hidden = true;
+  if (!text.trim()) { showError("글을 넣어 주세요."); return; }
+  $("go").disabled = true;
+  $("go").textContent = "분석 중";
+  let data;
+  try {
+    const res = await fetch("/api/analyze", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+    });
+    data = await res.json();
+  } catch (e) {
+    console.error(e);
+    showError("분석 서버에 연결하지 못했어요. 터미널에서 web_app.py가 켜져 있는지 확인해 주세요.");
+  }
+  try {
+    if (data?.error) showError(data.error); else if (data) render(data);
+  } catch (e) {
+    console.error(e);
+    showError("결과를 그리다가 문제가 생겼어요.");
+  } finally {
+    $("go").disabled = false;
+    $("go").textContent = "분석하기";
+  }
+}
+
+function bars(proba) {
+  return proba.map(({ name, p }) => {
+    const fill = el("div", { className: "fill", style: `background:${COLOR[name]}` });
+    requestAnimationFrame(() => requestAnimationFrame(() => (fill.style.width = `${p * 100}%`)));
+    return el("div", { className: "prob" }, [
+      el("span", { className: "name", textContent: name }),
+      el("div", { className: "track" }, [fill]),
+      el("span", { className: "value", textContent: pct(p) }),
+    ]);
+  });
+}
+
+function showError(msg) { $("error").textContent = msg; $("error").hidden = false; }
+
+function render(d) {
+  const best = [...d.proba].sort((a, b) => b.p - a.p)[0];
+  $("top-name").textContent = best.name;
+  $("top-pct").textContent = `${Math.round(best.p * 100)}%`;
+
+  $("probs").replaceChildren(...bars(d.proba));
+  $("weak").hidden = !d.weak;
+
+  const k = d.koelectra;
+  $("koe").hidden = !k;
+  if (k) {
+    $("koe-probs").replaceChildren(...bars(k.proba));
+  }
+
+  $("breakdown").replaceChildren(...d.breakdown.map((g) => {
+    const lead = [...g.probs].sort((a, b) => b.p - a.p)[0];
+    return el("div", { className: "group" }, [
+      el("div", { className: "group-head" }, [
+        el("span", { className: "group-label", textContent: g.label }),
+        el("span", { className: "group-lead" }, [dot(lead.name), `${lead.name} 쪽 ${pct(lead.p)}`]),
+      ]),
+      el("div", { className: "stack" }, g.probs.map(({ name, p }) =>
+        el("div", { className: "seg", title: `${name} ${pct(p)}`, style: `flex-grow:${p};background:${COLOR[name]}` }))),
+      el("p", { className: "group-note", textContent: g.note }),
+    ]);
+  }));
+
+  $("reader").replaceChildren(...d.spans.map(([t, m]) =>
+    m ? el("mark", { className: m, title: `${m} 쪽 단서`, textContent: t }) : document.createTextNode(t)));
+  $("no-marks").hidden = d.has_marks;
+
+  $("metrics").replaceChildren(...d.metrics.map((row) => el("tr", {}, row.map((v) => el("td", { textContent: v })))));
+
+  $("result").hidden = false;
+  $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+$("go").addEventListener("click", run);
+$("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) run(); });
+
+// 주소 끝에 #t=글 이 있으면 바로 분석 (링크로 예시를 공유할 때)
+if (location.hash.startsWith("#t=")) { $("text").value = decodeURIComponent(location.hash.slice(3)); run(); }
+</script>
+</body>
+</html>

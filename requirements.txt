@@ -1,0 +1,11 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+datasets==5.0.1
+kiwipiepy==0.23.2
+numpy==2.5.3
+pandas==3.0.5
+scikit-learn==1.9.1
+scipy==1.18.1
+torch==2.14.0+cpu
+transformers==5.17.0
+fastapi==0.165.0
+uvicorn==0.54.0
